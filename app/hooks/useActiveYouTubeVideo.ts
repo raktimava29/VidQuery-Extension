@@ -20,7 +20,7 @@ export function useActiveYouTubeVideo() {
 
   const detectActiveTab = useCallback(async () => {
     if (typeof chrome === "undefined" || !chrome.tabs?.query) {
-      setState({ video: null, status: "unavailable", error: "VidQuery must run inside Chrome or Brave extension side panel." });
+      setState({ video: null, status: "unavailable", error: "VidQuery must run inside an extension side panel." });
       return;
     }
 

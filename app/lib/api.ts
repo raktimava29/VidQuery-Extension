@@ -51,24 +51,37 @@ export function indexTranscript(videoId: string, language = "en") {
     language,
   });
 }
+export interface ConversationTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
 export interface StreamCallbacks {
   onToken: (token: string) => void;
   onSources: (sources: ChatSource[]) => void;
 }
 
-/** Read VidQuery SSE events and forward generated tokens as they arrive. */
+// Read VidQuery SSE events and forward generated tokens as they arrive.
 export async function streamVideoAnswer(
   videoId: string,
   question: string,
   callbacks: StreamCallbacks,
   signal?: AbortSignal,
+  sessionId?: string,
+  history: ConversationTurn[] = [],
 ): Promise<void> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}/chat/stream`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
-      body: JSON.stringify({ video_id: videoId, question }),
+      body: JSON.stringify({
+        video_id: videoId,
+        question,
+        session_id: sessionId,
+        history: history.slice(-6),
+        contextual: true,
+      }),
       signal,
     });
   } catch (error) {
@@ -91,20 +104,43 @@ export async function streamVideoAnswer(
   let completed = false;
 
   const processEvent = (rawEvent: string) => {
-    const data = rawEvent.split("\n")
+    const dataLines = rawEvent
+      .split(/\r?\n/)
       .filter((line) => line.startsWith("data:"))
-      .map((line) => line.slice(5).trimStart())
-      .join("\n");
-    if (!data) return;
-    const event = JSON.parse(data) as
-      | { type: "token"; content: string }
-      | { type: "sources"; sources: ChatSource[] }
-      | { type: "done" }
-      | { type: "error"; detail: string };
-    if (event.type === "token") callbacks.onToken(event.content);
-    if (event.type === "sources") callbacks.onSources(event.sources ?? []);
-    if (event.type === "done") completed = true;
-    if (event.type === "error") throw new Error(event.detail);
+      .map((line) => line.slice(5).replace(/^ /, ""));
+
+    if (!dataLines.length) return;
+
+    const data = dataLines.join("\n");
+
+    if (data === "[DONE]") {
+      completed = true;
+      return;
+    }
+
+    let event;
+
+    try {
+      event = JSON.parse(data);
+    } catch (error) {
+      console.error("VIDQUERY SSE PARSE FAILURE", {
+        rawEvent,
+        data,
+        error,
+      });
+
+      throw new Error("Invalid streaming event received from server.");
+    }
+
+    if (event.type === "token") {
+      callbacks.onToken(event.content);
+    } else if (event.type === "sources") {
+      callbacks.onSources(event.sources ?? []);
+    } else if (event.type === "done") {
+      completed = true;
+    } else if (event.type === "error") {
+      throw new Error(event.detail);
+    }
   };
 
   try {

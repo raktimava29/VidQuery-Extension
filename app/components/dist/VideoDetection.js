@@ -302,7 +302,10 @@ function VideoDetection() {
                                     updateActiveSession(function (session) { return (__assign(__assign({}, session), { messages: session.messages.map(function (message) { return message.id === assistantMessageId
                                             ? __assign(__assign({}, message), { sources: sources }) : message; }), updatedAt: Date.now() })); });
                                 }
-                            }, controller.signal)];
+                            }, controller.signal, activeSession.id, activeSession.messages
+                                .filter(function (message) { var _a; return !(message.role === "user" && message.content === trimmedQuestion && message.id === ((_a = activeSession.messages[activeSession.messages.length - 1]) === null || _a === void 0 ? void 0 : _a.id)); })
+                                .slice(-6)
+                                .map(function (message) { return ({ role: message.role, content: message.content }); }))];
                     case 2:
                         _a.sent();
                         if (!streamedContent) {

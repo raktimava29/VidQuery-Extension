@@ -222,7 +222,10 @@ export default function VideoDetection() {
             updatedAt: Date.now(),
           }));
         },
-      }, controller.signal);
+      }, controller.signal, activeSession.id, activeSession.messages
+        .filter((message) => !(message.role === "user" && message.content === trimmedQuestion && message.id === activeSession.messages[activeSession.messages.length - 1]?.id))
+        .slice(-6)
+        .map((message) => ({ role: message.role, content: message.content })));
       if (!streamedContent) {
         updateActiveSession((session) => ({ ...session, messages: session.messages.filter((message) => message.id !== assistantMessageId) }));
       }
