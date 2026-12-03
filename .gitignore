@@ -14,7 +14,8 @@
 /coverage
 
 # generated build output
-/dist/
+dist/
+**/dist/
 
 # production
 /build
